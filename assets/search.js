@@ -41,32 +41,61 @@
     return res.map(function (r) { return r[1]; });
   }
   function wa(t) { return 'https://wa.me/' + S.wa + '?text=' + encodeURIComponent(t); }
-  function show(q) {
+  function addBtn(art, name, stock) {
+    return '<button type="button" class="add" data-add data-a="' + esc(art) + '" data-n="' + esc(name) + '" data-s="' + stock + '">В корзину</button>';
+  }
+  /* прокрутка так, чтобы найденное оказалось чуть выше середины экрана */
+  function reveal() {
+    if (box.hidden) return;
+    var top = document.querySelector('.top'), min = (top ? top.offsetHeight : 0) + 12;
+    var y = box.getBoundingClientRect().top + window.pageYOffset - Math.max(min, window.innerHeight * 0.3);
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }
+  function show(q, done) {
     q = q.trim();
     if (!q) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
-    if (!data) { box.innerHTML = '<div class="box"><p class="none">Ищу…</p></div>'; load().then(function () { show(inp.value); }); return; }
+    if (!data) { box.innerHTML = '<div class="box"><p class="none">Ищу…</p></div>'; load().then(function () { show(inp.value, done); }); return; }
     var r = find(q), top = r.slice(0, 40), h = '<div class="box">';
     if (!r.length) {
       h += '<h2>Не нашли «' + esc(q) + '» в каталоге</h2><p class="none muted">Напишите нам — подберём замену или привезём под заказ.</p>' +
+        (/\d/.test(q) && q.length >= 3 ? '<p class="none">' + addBtn(q.toUpperCase(), 'нет в каталоге, подобрать', 0) + '</p>' : '') +
         '<div class="btns"><a class="btn call" href="tel:' + S.phone + '">Позвонить</a><a class="btn wa" target="_blank" rel="noopener" href="' + esc(wa('Здравствуйте! Пишу с сайта. Ищу деталь ' + q)) + '">Написать в WhatsApp</a></div>';
     } else {
       h += '<h2>Найдено: ' + r.length + (r.length > top.length ? ' (показаны первые ' + top.length + ')' : '') + '</h2><ul class="res">';
       top.forEach(function (x) {
         h += '<li><a href="' + S.base + '/zapchast/' + x.slug + '/"><b>' + esc(x.art) + '</b><span>' + esc(x.name) + '</span>' +
-          (x.s ? '<i class="ok">В наличии</i>' : '<i class="order">Под заказ</i>') + '</a></li>';
+          (x.s ? '<i class="ok">В наличии</i>' : '<i class="order">Под заказ</i>') + '</a>' + addBtn(x.art, x.name, x.s ? 1 : 0) + '</li>';
       });
       h += '</ul>';
     }
     box.innerHTML = h + '</div>';
+    if (window.faCart) window.faCart.refresh();
+    if (done) done();
   }
+  function remember() { try { history.replaceState(null, '', '?q=' + encodeURIComponent(inp.value.trim())); } catch (x) { } }
   inp.addEventListener('focus', load, { once: true });
   inp.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { show(inp.value); }, 150); });
   form.addEventListener('submit', function (e) {
-    e.preventDefault(); show(inp.value);
-    try { history.replaceState(null, '', '?q=' + encodeURIComponent(inp.value.trim())); } catch (x) { }
-    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    e.preventDefault(); remember();
+    var touch = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+    if (touch) inp.blur(); /* убрать клавиатуру телефона, чтобы было видно найденное */
+    show(inp.value, function () { setTimeout(reveal, touch ? 300 : 0); });
+  });
+  /* ушли на страницу детали - запоминаем место, чтобы «Назад» вернуло туда же */
+  box.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('.res a')) return;
+    remember();
+    try { sessionStorage.setItem('fa_y', String(window.pageYOffset)); } catch (x) { }
   });
   var q0 = new URLSearchParams(location.search).get('q');
-  if (q0) { inp.value = q0; show(q0); }
+  if (q0) {
+    inp.value = q0;
+    var nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    show(q0, function () {
+      var y = null;
+      try { if (nav && nav.type === 'back_forward') y = sessionStorage.getItem('fa_y'); } catch (x) { }
+      setTimeout(function () { if (y !== null) window.scrollTo(0, +y); else reveal(); }, 80);
+    });
+  }
 })();

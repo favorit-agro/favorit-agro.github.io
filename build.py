@@ -239,6 +239,7 @@ def page(path, title, desc, body, wa_text, jsonld=None, extra_head='', robots='i
 <link rel="icon" type="image/png" href="{u('/assets/favicon.png')}">
 <link rel="apple-touch-icon" href="{u('/assets/apple-touch-icon.png')}">
 <link rel="stylesheet" href="{u('/assets/style.css')}?v={VER}">
+<script defer src="{u('/assets/cfg.js')}?v={VER}"></script><script defer src="{u('/assets/cart.js')}?v={VER}"></script>
 {verify}{ld}{extra_head}
 </head>
 <body class="{body_cls}">
@@ -308,15 +309,18 @@ def item_page(it, items, similar):
 {status}
 <p class="lead">{lead} Отправляем в любой город Казахстана — Астану, Алматы, Шымкент, Караганду, Актобе, Костанай, Павлодар и другие. Цену и срок уточняйте — ответим быстро.</p>
 <p class="price">Цену уточняйте</p>
+<div class="buy"><div class="qty"><button type="button" data-step="-1" aria-label="Меньше">−</button><input type="number" min="1" max="9999" value="1" inputmode="numeric" aria-label="Количество"><button type="button" data-step="1" aria-label="Больше">+</button></div>
+<button type="button" class="add big" {cart_data(it)}>Добавить в корзину</button></div>
+<p class="hint">Нужно несколько деталей? Соберите их в корзину и отправьте одним списком.</p>
 {contact_buttons(wa_text)}
-<p class="hint">Номер уже будет в сообщении WhatsApp — просто отправьте его.</p>
+<p class="hint">Или спросите только про эту деталь — номер уже будет в сообщении.</p>
 <a class="jd" href="{E(jd_url)}" target="_blank" rel="nofollow noopener">{ICON_SEARCH}<span>Посмотреть, на какой технике стоит, и схему — в каталоге John Deere</span></a>
 </div>
 <div class="item-side">
 <table class="specs">{rows}</table>
 <ol class="steps mini">
-<li><b>Нажмите «Написать в WhatsApp»</b><span>номер детали уже в сообщении</span></li>
-<li><b>Уточним цену и наличие</b><span>и как удобнее отправить</span></li>
+<li><b>Добавьте детали в корзину</b><span>и укажите количество</span></li>
+<li><b>Отправьте заявку в WhatsApp</b><span>ответим цену и наличие</span></li>
 <li><b>Отправим в ваш город</b><span>со склада в Кокшетау</span></li>
 </ol>
 </div>
@@ -336,10 +340,16 @@ def item_page(it, items, similar):
     return path, page(path, title, item_desc(it), body, wa_text, ld)
 
 
+def cart_data(x):
+    """Данные детали для кнопки корзины (читает assets/cart.js)."""
+    return 'data-add data-a="%s" data-n="%s" data-s="%d"' % (E(x['art']), E(x['name']), 1 if x['s'] else 0)
+
+
 def card(x):
-    return ('<a class="card" href="%s"><b>%s</b><span>%s</span><i class="%s">%s</i></a>'
+    return ('<div class="card"><a href="%s"><b>%s</b><span>%s</span><i class="%s">%s</i></a>'
+            '<button type="button" class="add" %s>В корзину</button></div>'
             % (u('/zapchast/%s/' % x['slug']), E(x['art']), E(x['name']), 'ok' if x['s'] else 'order',
-               'В наличии' if x['s'] else 'Под заказ'))
+               'В наличии' if x['s'] else 'Под заказ', cart_data(x)))
 
 
 def list_pages(base, items_sorted, h1, intro, title_tpl, desc):
@@ -390,7 +400,7 @@ def home(items, in_stock_list):
         '@context': 'https://schema.org', '@type': 'WebSite', 'name': CO_FULL, 'url': full('/'),
         'potentialAction': {'@type': 'SearchAction', 'target': full('/') + '?q={search_term_string}', 'query-input': 'required name=search_term_string'},
     }]
-    extra = '<script defer src="%s?v=%s"></script><script defer src="%s?v=%s"></script>' % (u('/assets/cfg.js'), VER, u('/assets/search.js'), VER)
+    extra = '<script defer src="%s?v=%s"></script>' % (u('/assets/search.js'), VER)
     return page('/', title, desc, body, wa_text, ld, extra, body_cls='home')
 
 
@@ -404,7 +414,7 @@ def body_home(total, nst, popular, cities, wa_text, chips=''):
 <div class="hero-text">
 <p class="kicker light">{ICON_PIN}<span>Склад в Кокшетау · отправка по всему Казахстану</span></p>
 <h1>Запчасти John Deere<br><span>со склада в Кокшетау</span></h1>
-<p class="sub">Найдите деталь по номеру — и сразу позвоните или напишите в WhatsApp. Наличие, цену и отправку подскажем быстро.</p>
+<p class="sub">Найдите детали по номеру, добавьте в корзину и отправьте список в WhatsApp. Наличие, цену и отправку подскажем быстро.</p>
 <form class="search" action="{u('/')}" method="get" role="search" id="sform">
 <input id="q" name="q" type="search" placeholder="Номер или название детали" aria-label="Номер или название детали" autocomplete="off">
 <button type="submit">{ICON_SEARCH}<span>Найти</span></button>
@@ -438,7 +448,7 @@ def body_home(total, nst, popular, cities, wa_text, chips=''):
 </div>
 <ol class="steps">
 <li><b>Найдите деталь</b><span>по номеру John Deere или по названию</span></li>
-<li><b>Позвоните или напишите</b><span>в WhatsApp номер детали уже будет в сообщении</span></li>
+<li><b>Добавьте в корзину и отправьте</b><span>список с количеством придёт нам в WhatsApp</span></li>
 <li><b>Получите деталь</b><span>отправим в ваш город</span></li>
 </ol>
 </section>
