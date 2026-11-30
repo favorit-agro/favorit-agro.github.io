@@ -551,7 +551,7 @@ def main():
 
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for p, pr in urls:
-        sm.append('<url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>' % (E(full(p)), TODAY, pr))
+        sm.append('<url><loc>%s</loc><priority>%s</priority></url>' % (E(full(p)), pr))
     sm.append('</urlset>')
     write('/sitemap.xml', '\n'.join(sm) + '\n')
     write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /data/\n\nSitemap: %s\n' % full('/sitemap.xml'))
