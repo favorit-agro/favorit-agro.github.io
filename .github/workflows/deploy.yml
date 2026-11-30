@@ -1,0 +1,49 @@
+# Сайт-каталог: каждые 3 часа берёт прайс у Telegram-бота склада и публикует сайт на GitHub Pages.
+name: Обновить сайт
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Скачать прайс у бота
+        env:
+          SITE_DATA_URL: ${{ secrets.SITE_DATA_URL }}
+        run: |
+          if [ -z "$SITE_DATA_URL" ]; then
+            echo "Бот ещё не подключён — беру стартовые данные seed.json"; cp seed.json data.json
+          else
+            curl -sSL --retry 3 --max-time 180 "$SITE_DATA_URL" -o data.json
+          fi
+          python3 -c "import json;d=json.load(open('data.json'));print('строк:',len(d['rows']))"
+      - name: Собрать сайт
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin }}
+          SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: python3 build.py --json data.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
