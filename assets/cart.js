@@ -16,8 +16,9 @@
 
   /* ---------- текст заявки ---------- */
   function message(short) {
-    var lines = cart.map(function (x, i) {
-      var t = (i + 1) + '. ' + x.a + ' — ' + x.q + ' шт.';
+    // без «1. » в начале: Telegram превращает нумерацию в список; формат строки читает бот склада (parseSiteLine)
+    var lines = cart.map(function (x) {
+      var t = x.a + ' — ' + x.q + ' шт.';
       if (!short) {
         if (x.n) t += ' — ' + x.n;
         if (x.s === 0) t += ' (под заказ)';
