@@ -559,11 +559,18 @@ def main():
     with open(os.path.join(OUT, 'assets', 'cfg.js'), 'w', encoding='utf-8') as f:
         f.write('window.SITE=%s;' % json.dumps(cfg))
 
-    sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    for p, pr in urls:
-        sm.append('<url><loc>%s</loc><priority>%s</priority></url>' % (E(full(p)), pr))
-    sm.append('</urlset>')
-    write('/sitemap.xml', '\n'.join(sm) + '\n')
+    # Карта сайта частями: одну большую (2,3 МБ) Google так и не прочитал. Первая часть — главное и то, что в наличии.
+    head = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    ns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+    main = [p for p, pr in urls if float(pr) > 0.5 or p.startswith('/v-nalichii/')]
+    seen = set(main)
+    rest = [p for p, pr in urls if p not in seen]
+    parts = [('/karta-glavnoe.xml', main)]
+    for i in range(0, len(rest), 5000):
+        parts.append(('/karta-%d.xml' % (i // 5000 + 1), rest[i:i + 5000]))
+    for name, paths in parts:
+        write(name, head + '<urlset %s>\n' % ns + ''.join('<url><loc>%s</loc></url>\n' % E(full(p)) for p in paths) + '</urlset>\n')
+    write('/sitemap.xml', head + '<sitemapindex %s>\n' % ns + ''.join('<sitemap><loc>%s</loc></sitemap>\n' % E(full(n)) for n, _ in parts) + '</sitemapindex>\n')
     write('/robots.txt', 'User-agent: *\nAllow: /\nDisallow: /data/\n\nSitemap: %s\n' % full('/sitemap.xml'))
     write('/.nojekyll', '')
     print('Готово: %d позиций, в наличии %d, страниц в sitemap %d' % (len(ordered), len(in_stock), len(urls)))
