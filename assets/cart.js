@@ -2,7 +2,6 @@
 (function () {
   var S = window.SITE || { base: '', wa: '77776527100' };
   var KEY = 'fa_cart', NOTE = 'fa_note', MAXQ = 9999;
-  var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2H1v2h2l3.6 7.6-1.35 2.45A2 2 0 0 0 7 17h12v-2H7.4a.25.25 0 0 1-.25-.25l.03-.12L8.1 13h7.45a2 2 0 0 0 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.2l-.94-2z"/></svg>';
 
   function read(key, def) { try { var v = localStorage.getItem(key); return v === null ? def : JSON.parse(v); } catch (e) { return def; } }
   function write(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { } }
@@ -51,20 +50,18 @@
 
   /* ---------- элементы на странице ---------- */
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstChild; }
-  var head = el('<button type="button" class="cart-btn" data-open aria-label="Корзина">' + ICON + '<span>Корзина</span><b hidden>0</b></button>');
+  var head = el('<button type="button" class="cart-btn" data-open aria-label="Мой список деталей"><span>Мой список</span><b>0</b></button>');
   var phone = document.querySelector('.top-phone');
-  if (phone) phone.parentNode.insertBefore(head, phone);
-  var bar = el('<div class="cart-bar" hidden><button type="button" data-open>' + ICON + '<span></span><b>Отправить заявку →</b></button></div>');
-  document.body.appendChild(bar);
+  if (phone) phone.parentNode.appendChild(head);
   var panel = el('<div class="cart" hidden><div class="cart-bg" data-close></div>' +
-    '<section class="cart-box" role="dialog" aria-modal="true" aria-label="Корзина">' +
-    '<header><h2>Ваша заявка</h2><button type="button" data-close aria-label="Закрыть">×</button></header>' +
+    '<section class="cart-box" role="dialog" aria-modal="true" aria-label="Мой список">' +
+    '<header><h2>Ваш список</h2><button type="button" data-close>Закрыть</button></header>' +
     '<div class="cart-scroll"><ol class="cart-list"></ol>' +
-    '<div class="cart-empty"><p>Корзина пустая.<br>Найдите деталь и нажмите «В корзину».</p><a href="' + S.base + '/" data-find>Перейти к поиску</a></div></div>' +
+    '<div class="cart-empty"><p>Список пока пуст.<br>Найдите деталь и нажмите «Добавить в список».</p><a href="' + S.base + '/" data-find>Перейти к поиску</a></div></div>' +
     '<footer><input type="text" class="cart-note" placeholder="Имя, хозяйство, город (необязательно)" aria-label="Имя, хозяйство, город" maxlength="200">' +
-    '<a class="cart-send" target="_blank" rel="noopener">Отправить в WhatsApp</a>' +
+    '<a class="cart-send" target="_blank" rel="noopener">Отправить список в WhatsApp</a>' +
     '<p class="cart-hint">Откроется WhatsApp с готовым списком — нажмите в нём «Отправить». Цену и срок ответим там же.</p>' +
-    '<div class="cart-more"><button type="button" data-copy>Скопировать список</button><button type="button" data-clear>Очистить корзину</button></div></footer>' +
+    '<div class="cart-more"><button type="button" data-copy>Скопировать список</button><button type="button" data-clear>Очистить список</button></div></footer>' +
     '</section></div>');
   document.body.appendChild(panel);
   var listBox = panel.querySelector('.cart-list'), noteBox = panel.querySelector('.cart-note'),
@@ -100,15 +97,13 @@
   }
   function refresh() {
     var n = cart.length, badge = head.querySelector('b');
-    badge.textContent = n; badge.hidden = !n;
-    bar.hidden = !n; document.body.classList.toggle('has-cart', !!n);
-    bar.querySelector('span').textContent = 'В корзине: ' + n;
+    badge.textContent = n;
     Array.prototype.forEach.call(document.querySelectorAll('[data-add]'), function (b) {
       var i = idx(b.getAttribute('data-a')), q = i < 0 ? 0 : cart[i].q;
       b.classList.toggle('in', q > 0);
-      if (b.classList.contains('mini')) { b.textContent = q ? '✓ ' + q : '+'; b.title = q ? 'В корзине: ' + q + ' шт. Нажмите, чтобы добавить ещё' : 'Добавить в корзину'; b.setAttribute('aria-label', b.title); }
-      else if (b.classList.contains('big')) b.innerHTML = ICON + '<span>' + (q ? '✓ В корзине: ' + q + ' шт. · добавить ещё' : 'Добавить в корзину') + '</span>';
-      else b.textContent = q ? '✓ В корзине: ' + q : 'В корзину';
+      if (b.classList.contains('mini')) { b.textContent = q ? '✓ ' + q : '+'; b.title = q ? 'В списке: ' + q + ' шт. Нажмите, чтобы добавить ещё' : 'Добавить в список'; b.setAttribute('aria-label', b.title); }
+      else if (b.classList.contains('big')) b.textContent = q ? 'В списке: ' + q + ' шт. Добавить ещё' : 'Добавить в список';
+      else b.textContent = q ? 'В списке: ' + q + ' шт' : 'Добавить в список';
     });
     refreshLink();
   }
@@ -140,14 +135,14 @@
       return;
     }
     if (t.hasAttribute('data-del')) { cart.splice(+t.closest('li').getAttribute('data-i'), 1); save(); drawList(); return; }
-    if (t.hasAttribute('data-clear')) { if (window.confirm('Убрать все детали из корзины?')) { cart = []; save(); drawList(); } return; }
+    if (t.hasAttribute('data-clear')) { if (window.confirm('Убрать все детали из списка?')) { cart = []; save(); drawList(); } return; }
     if (t.hasAttribute('data-copy')) { copy(message(false)).then(function (ok) { t.textContent = ok ? 'Список скопирован ✓' : 'Не удалось скопировать'; setTimeout(function () { t.textContent = 'Скопировать список'; }, 2500); }); return; }
     if (t.hasAttribute('data-find')) { var q0 = document.getElementById('q'); if (q0) { e.preventDefault(); close(); q0.focus(); } return; }
     if (t === send) {
       if (!cart.length) { e.preventDefault(); return; }
       var go = target(); send.href = go.url;
       if (go.copy) { copy(message(false)); hint.textContent = 'Заявка большая: список скопирован. В WhatsApp вставьте его в сообщение и отправьте.'; }
-      else hint.textContent = 'Осталось нажать «Отправить» в WhatsApp. Если всё ушло, корзину можно очистить.';
+      else hint.textContent = 'Осталось нажать «Отправить» в WhatsApp. Если всё ушло, список можно очистить.';
     }
   });
   panel.addEventListener('input', function (e) {

@@ -144,6 +144,8 @@ def build_items(rows):
     # обратные замены: кто ссылается на эту деталь
     for key, it in items.items():
         for k in it['repl']:
+            if k not in items:
+                REV.setdefault(k, []).append(key)
             if k in items and key not in items[k]['repl']:
                 items[k].setdefault('rev', []).append(key)
     return items
@@ -186,20 +188,15 @@ def wa_link(text):
     return 'https://wa.me/%s?text=%s' % (WA, quote(text))
 
 
-ICON_PHONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>'
-ICON_WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>'
-ICON_SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>'
-ICON_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>'
-ICON_TRUCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11v3h4l3 4v5h-2a2.5 2.5 0 0 1-5 0H9a2.5 2.5 0 0 1-5 0H3zm13 5v2h3.5L18 10zM6.5 16.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>'
-ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>'
-ICON_CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm1 5h-2v6l5 3 1-1.7-4-2.3z"/></svg>'
-
-
 def contact_buttons(wa_text, big=True):
-    cls = 'btns big' if big else 'btns'
-    return ('<div class="%s"><a class="btn call" href="tel:%s">%s<span>Позвонить</span></a>'
-            '<a class="btn wa" href="%s" target="_blank" rel="noopener">%s<span>%s</span></a></div>'
-            % (cls, PHONE, ICON_PHONE, E(wa_link(wa_text)), ICON_WA, 'Написать в WhatsApp' if big else 'WhatsApp'))
+    return ('%s<a class="btn call" href="tel:%s">Позвонить</a><a class="btn wa" href="%s" target="_blank" rel="noopener">%s</a>%s'
+            % ('<div class="btns">' if big else '', PHONE, E(wa_link(wa_text)), 'Написать в WhatsApp' if big else 'WhatsApp', '</div>' if big else ''))
+
+
+def photo_of(key):
+    """Фото детали: assets/det/АРТИКУЛ.webp. Класть ТОЛЬКО снимки, где номер детали виден и точно совпадает (требование владельца)."""
+    fn = key + '.webp'
+    return '/assets/det/' + fn if os.path.isfile(os.path.join(ROOT, 'assets', 'det', fn)) else None
 
 
 def page(path, title, desc, body, wa_text, jsonld=None, extra_head='', robots='index,follow', body_cls=''):
@@ -234,30 +231,33 @@ def page(path, title, desc, body, wa_text, jsonld=None, extra_head='', robots='i
 <meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{E(canon)}">
-<meta property="og:image" content="{E(full('/assets/logo.png'))}">
-<meta name="theme-color" content="#123d24">
+<meta property="og:image" content="{E(full('/assets/og.jpg'))}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="theme-color" content="#141414">
 <link rel="icon" type="image/png" href="{u('/assets/favicon.png')}">
 <link rel="apple-touch-icon" href="{u('/assets/apple-touch-icon.png')}">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{u('/assets/fonts/sofia-x-cyrillic2.woff2')}">
 <link rel="stylesheet" href="{u('/assets/style.css')}?v={VER}">
-<script defer src="{u('/assets/cfg.js')}?v={VER}"></script><script defer src="{u('/assets/cart.js')}?v={VER}"></script>
+<script defer src="{u('/assets/cfg.js')}?v={VER}"></script><script defer src="{u('/assets/site.js')}?v={VER}"></script><script defer src="{u('/assets/cart.js')}?v={VER}"></script>
 {verify}{ld}{extra_head}
 </head>
 <body class="{body_cls}">
 <header class="top"><div class="wrap top-in">
-<a class="brand" href="{u('/')}"><img src="{u('/assets/logo.webp')}" width="44" height="42" alt="{E(CO)}"><span><b>{E(CO)}</b><small>Запчасти John Deere</small></span></a>
-<form class="top-search" action="{u('/')}" method="get" role="search"><input name="q" type="search" placeholder="Номер или название детали" aria-label="Поиск детали" autocomplete="off"><button type="submit" aria-label="Найти">{ICON_SEARCH}</button></form>
-<a class="top-phone" href="tel:{PHONE}">{ICON_PHONE}<span>{PHONE_VIEW}</span></a>
+<a class="brand" href="{u('/')}"><img src="{u('/assets/logo-top.webp')}" width="82" height="82" alt=""><span>{E(CO)}</span></a>
+<a class="pnum top-phone" data-num href="tel:{PHONE}">{PHONE_VIEW}</a>
 </div></header>
 <main>
+{'' if body_cls == 'home' else f'''<div class="band sm"><div class="wrap"><form class="find" action="{u('/')}" method="get" role="search"><input id="q" name="q" type="search" aria-label="Номер или название детали" placeholder="Номер или название" autocomplete="off"><button>Найти</button></form></div></div>'''}
 {body}
 </main>
 <footer class="foot"><div class="wrap foot-in">
-<div><b>{E(CO_FULL)}</b><p>Склад запчастей для сельхозтехники John Deere в {E('Кокшетау')}.<br>Склад в Кокшетау, отправка по всему Казахстану.</p></div>
-<div><p><a href="tel:{PHONE}">{PHONE_VIEW}</a> — звонок и WhatsApp</p><p><a href="{u('/katalog/')}">Каталог запчастей</a> · <a href="{u('/v-nalichii/')}">В наличии</a></p></div>
-<p class="tm">John Deere — товарный знак Deere &amp; Company. Номера деталей указаны для подбора. Информация на сайте не является публичной офертой.</p>
+<div><a class="pnum" data-num href="tel:{PHONE}">{PHONE_VIEW}</a><p>Кокшетау, ул. Букпа, 34. <span style="white-space:nowrap">Пн–Пт 9–18,</span> <span style="white-space:nowrap">Сб 9–15</span></p>
+<p><a href="{u('/v-nalichii/')}">Все детали в наличии</a> <a href="{u('/katalog/')}">Каталог по номерам</a></p></div>
+{contact_buttons(wa_text)}
+<p class="tm">Независимый магазин запчастей. John Deere — товарный знак компании Deere &amp; Company, указан для подбора деталей по технике. Информация на сайте не является публичной офертой.</p>
 </div></footer>
-<div class="sticky">{contact_buttons(wa_text, False)}</div>
-<a class="fab" href="{E(wa_link(wa_text))}" target="_blank" rel="noopener" aria-label="Написать в WhatsApp">{ICON_WA}</a>
+<nav class="dock">{contact_buttons(wa_text, False)}</nav>
+<div id="ask" hidden role="dialog" aria-label="Как связаться">{contact_buttons(wa_text).replace('<div class="btns">', '').replace('</div>', '')}</div>
 {metrika}
 </body>
 </html>
@@ -278,8 +278,7 @@ def item_page(it, items, similar):
     wa_text = 'Здравствуйте! Пишу с сайта. Интересует деталь %s (%s)' % (art, name)
     vars_ = variants(it)
     jd_url = 'https://partscatalog.deere.com/jdrc/search/type/parts/term/' + quote(it['key'])
-    status = ('<div class="status ok">%s<span>В наличии на складе в Кокшетау</span></div>' % ICON_CHECK) if it['s'] else \
-             ('<div class="status order">%s<span>Под заказ — срок уточняйте</span></div>' % ICON_CLOCK)
+    status = '<p class="status">В наличии на складе в Кокшетау</p>' if it['s'] else '<p class="status order">Под заказ, срок уточняйте</p>'
     def link(k):
         x = items.get(k)
         if x:
@@ -290,47 +289,45 @@ def item_page(it, items, similar):
     rows += '<tr><th>Название</th><td>%s</td></tr>' % E(name)
     rows += '<tr><th>Варианты написания</th><td>%s</td></tr>' % ', '.join(E(v) for v in vars_)
     if repl:
-        rows += '<tr><th>Замены и аналоги</th><td class="links">%s</td></tr>' % ', '.join(link(k) for k in repl[:20])
+        rows += '<tr><th>Замены</th><td class="links">%s</td></tr>' % ', '.join(link(k) for k in repl[:20])
     rows += '<tr><th>Наличие</th><td>%s</td></tr>' % ('Есть на складе в Кокшетау' if it['s'] else 'Под заказ')
     rows += '<tr><th>Цена</th><td>Уточняйте по телефону или в WhatsApp</td></tr>'
-    rows += '<tr><th>Доставка</th><td>Склад в Кокшетау, отправка по всему Казахстану</td></tr>'
+    rows += '<tr><th>Отправка</th><td>По всему Казахстану: Астана, Алматы, Шымкент, Караганда, Актобе, Костанай, Павлодар и другие города</td></tr>'
     sim = ''
     if similar:
-        sim = '<section class="wrap block"><h2>Похожие детали</h2><div class="grid">%s</div></section>' % ''.join(card(x) for x in similar)
+        sim = '<section class="wrap block"><h2>Похожие детали</h2><ul class="rows">%s</ul></section>' % ''.join(card(x) for x in similar)
     lead = ('Деталь <b>%s</b> (%s) есть в наличии на нашем складе в Кокшетау.' % (E(art), E(name.lower() if name != 'Запчасть' else 'запчасть'))) if it['s'] else \
            ('Деталь <b>%s</b> (%s) поставляем под заказ.' % (E(art), E(name.lower() if name != 'Запчасть' else 'запчасть')))
+    swap = ''
+    if not it['s']:
+        have = [x for x in chain_repl(it['key'], items) if x['s']][:3]
+        swap = ''.join('<a class="swap" href="%s">Есть замена в наличии<b>%s</b>%s</a>' % (u('/zapchast/%s/' % x['slug']), E(x['art']), E(x['name'])) for x in have)
+    ph = photo_of(it['key'])
+    photo = ('<img class="photo" src="%s" alt="%s">' % (u(ph), E('%s %s' % (art, name)))) if ph else ''
+    ask_ph = '' if ph else '<a class="ask-ph" href="%s" target="_blank" rel="noopener">Попросить фото этой детали</a>' % E(wa_link('Здравствуйте! Пришлите, пожалуйста, фото детали %s (%s)' % (art, name)))
     body = f'''
 <nav class="wrap crumbs" aria-label="Навигация"><a href="{u('/')}">Главная</a><span>›</span><a href="{u('/katalog/')}">Каталог</a><span>›</span><span>{E(art)}</span></nav>
 <section class="wrap item">
-<div class="item-card">
-<p class="kicker">Запчасть John Deere</p>
+<div>
 <h1><span class="art">{E(art)}</span> {E(name)}</h1>
-<button class="copy" type="button" data-n="{E(art)}" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.n);this.textContent='Номер скопирован ✓'">Скопировать номер</button>
 {status}
-<p class="lead">{lead} Отправляем в любой город Казахстана — Астану, Алматы, Шымкент, Караганду, Актобе, Костанай, Павлодар и другие. Цену и срок уточняйте — ответим быстро.</p>
-<p class="price">Цену уточняйте</p>
+<p class="lead">{lead} Цену уточняйте по телефону или в WhatsApp.</p>
+{swap}
 <div class="buy"><div class="qty"><button type="button" data-step="-1" aria-label="Меньше">−</button><input type="number" min="1" max="9999" value="1" inputmode="numeric" aria-label="Количество"><button type="button" data-step="1" aria-label="Больше">+</button></div>
-<button type="button" class="add big" {cart_data(it)}>Добавить в корзину</button></div>
-<p class="hint">Нужно несколько деталей? Соберите их в корзину и отправьте одним списком.</p>
+<button type="button" class="add big" {cart_data(it)}>Добавить в список</button></div>
 {contact_buttons(wa_text)}
-<p class="hint">Или спросите только про эту деталь — номер уже будет в сообщении.</p>
-<a class="jd" href="{E(jd_url)}" target="_blank" rel="nofollow noopener">{ICON_SEARCH}<span>Посмотреть, на какой технике стоит, и схему — в каталоге John Deere</span></a>
+{ask_ph}
 </div>
-<div class="item-side">
+<div>{photo}
+<a class="jd" href="{E(jd_url)}" target="_blank" rel="nofollow noopener"><span><b>Посмотреть схему</b>Откроется каталог John Deere с этим номером</span><em aria-hidden="true">→</em></a>
 <table class="specs">{rows}</table>
-<ol class="steps mini">
-<li><b>Добавьте детали в корзину</b><span>и укажите количество</span></li>
-<li><b>Отправьте заявку в WhatsApp</b><span>ответим цену и наличие</span></li>
-<li><b>Отправим в ваш город</b><span>со склада в Кокшетау</span></li>
-</ol>
 </div>
 </section>
 {sim}
 '''
     ld = [{
         '@context': 'https://schema.org', '@type': 'Product', 'name': '%s %s' % (art, name), 'sku': art, 'mpn': art,
-        'brand': {'@type': 'Brand', 'name': 'John Deere'}, 'description': item_desc(it), 'url': full(path),
-        'image': full('/assets/logo.png'),
+        'description': item_desc(it), 'url': full(path), 'image': full(ph or '/assets/logo.png'),
         'additionalProperty': [{'@type': 'PropertyValue', 'name': 'Наличие', 'value': 'В наличии в Кокшетау' if it['s'] else 'Под заказ'}],
     }, {
         '@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [
@@ -340,15 +337,32 @@ def item_page(it, items, similar):
     return path, page(path, title, item_desc(it), body, wa_text, ld)
 
 
+def chain_repl(key, items, depth=3):
+    """Замены в обе стороны, цепочка до 3 шагов (как в assets/search.js)."""
+    seen, out, level = {key}, [], [key]
+    for _ in range(depth):
+        nxt = []
+        for a in level:
+            for k in (items[a]['repl'] + items[a].get('rev', []) if a in items else REV.get(a, [])):
+                if k not in seen:
+                    seen.add(k); nxt.append(k)
+                    if k in items:
+                        out.append(items[k])
+        level = nxt
+    return out
+
+
+REV = {}  # номер, которого нет в прайсе, -> детали, у которых он указан заменой
+
+
 def cart_data(x):
-    """Данные детали для кнопки корзины (читает assets/cart.js)."""
+    """Данные детали для кнопки списка (читает assets/cart.js)."""
     return 'data-add data-a="%s" data-n="%s" data-s="%d"' % (E(x['art']), E(x['name']), 1 if x['s'] else 0)
 
 
 def card(x):
-    return ('<div class="card"><a href="%s"><b>%s</b><span>%s</span><i class="%s">%s</i></a>'
-            '<button type="button" class="add" %s>В корзину</button></div>'
-            % (u('/zapchast/%s/' % x['slug']), E(x['art']), E(x['name']), 'ok' if x['s'] else 'order',
+    return ('<li><a href="%s"><b>%s</b></a><span class="nm">%s</span><span class="st%s">%s</span><div class="act"><button type="button" class="add" %s>Добавить в список</button></div></li>'
+            % (u('/zapchast/%s/' % x['slug']), E(x['art']), E(x['name']), '' if x['s'] else ' no',
                'В наличии' if x['s'] else 'Под заказ', cart_data(x)))
 
 
@@ -367,7 +381,7 @@ def list_pages(base, items_sorted, h1, intro, title_tpl, desc):
         body = f'''
 <nav class="wrap crumbs" aria-label="Навигация"><a href="{u('/')}">Главная</a><span>›</span><span>{E(h1)}</span></nav>
 <section class="wrap block"><h1>{E(h1)}{(' — стр. %d' % (i + 1)) if i else ''}</h1><p class="muted">{intro}</p>
-<p class="muted small">Номера {E(rng)}</p>
+<p class="muted">Номера {E(rng)}</p>
 <ul class="list">{''.join('<li><a href="%s"><b>%s</b> %s</a>%s</li>' % (u('/zapchast/%s/' % x['slug']), E(x['art']), E(x['name']), '<i class="ok">в наличии</i>' if x['s'] else '') for x in ch)}</ul>
 <nav class="pager" aria-label="Страницы">{nav}</nav></section>'''
         out.append((pth(i), page(pth(i), t, desc, body, 'Здравствуйте! Пишу с сайта. Интересует запчасть: ')))
@@ -377,99 +391,59 @@ def list_pages(base, items_sorted, h1, intro, title_tpl, desc):
 def home(items, in_stock_list):
     total, nst = len(items), len(in_stock_list)
     wa_text = 'Здравствуйте! Пишу с сайта. Интересует запчасть: '
-    popular = in_stock_list[:: max(1, len(in_stock_list) // 12)][:12]
-    title = 'Запчасти John Deere в Казахстане — склад в Кокшетау | %s' % CO
+    title = 'Запчасти на технику John Deere в Казахстане — склад в Кокшетау | %s' % CO
     desc = ('Запчасти для техники John Deere со склада в Кокшетау: %d позиций в каталоге, %s наименований в наличии. Поиск по номеру детали. '
             'Отправка по всему Казахстану — Астана, Алматы, Шымкент, Караганда, Костанай, Павлодар. Звоните или пишите в WhatsApp.' % (total, STOCK_CLAIM))
-    cities = ', '.join(CITIES[:-1])
-    cnt = {}
-    for x in in_stock_list:
-        if x.get('_g'):
-            cnt[x['_g']] = cnt.get(x['_g'], 0) + 1
-    top = sorted(cnt.items(), key=lambda kv: -kv[1])[:10]
-    chips = ''.join('<a class="chip" href="%s?q=%s">%s<i>%d</i></a>' % (u('/'), quote(w), E(w.capitalize()), c) for w, c in top)
-    body = body_home(total, nst, popular, cities, wa_text, chips)
+    body = body_home(wa_text)
     ld = [{
         '@context': 'https://schema.org', '@type': 'AutoPartsStore', 'name': CO_FULL, 'url': full('/'),
-        'logo': full('/assets/logo.png'), 'image': full('/assets/logo.png'), 'telephone': PHONE,
-        'description': 'Склад запчастей для сельхозтехники John Deere. Склад в Кокшетау, отправка по всему Казахстану.',
-        'address': {'@type': 'PostalAddress', 'addressLocality': CITY, 'addressRegion': CFG.get('region', ''), 'addressCountry': 'KZ'},
-        'areaServed': {'@type': 'Country', 'name': 'Казахстан'},
+        'logo': full('/assets/logo.png'), 'image': full('/assets/og.jpg'), 'telephone': PHONE,
+        'description': 'Независимый склад запчастей на технику John Deere. Склад в Кокшетау, отправка по всему Казахстану.',
+        'address': {'@type': 'PostalAddress', 'streetAddress': 'ул. Букпа, 34', 'addressLocality': CITY, 'addressRegion': CFG.get('region', ''), 'addressCountry': 'KZ'},
+        'areaServed': {'@type': 'Country', 'name': 'Казахстан'}, 'openingHours': ['Mo-Fr 09:00-18:00', 'Sa 09:00-15:00'],
         'contactPoint': {'@type': 'ContactPoint', 'telephone': PHONE, 'contactType': 'sales', 'areaServed': 'KZ', 'availableLanguage': ['ru', 'kk']},
     }, {
         '@context': 'https://schema.org', '@type': 'WebSite', 'name': CO_FULL, 'url': full('/'),
         'potentialAction': {'@type': 'SearchAction', 'target': full('/') + '?q={search_term_string}', 'query-input': 'required name=search_term_string'},
     }]
     extra = '<script defer src="%s?v=%s"></script>' % (u('/assets/search.js'), VER)
+    extra += '<link rel="preload" as="image" type="image/webp" href="%s" imagesrcset="%s" imagesizes="%s">' % (u('/assets/img/hero-bg.webp'), srcset('hero-bg', 2200, 1200), HERO_SIZES)
     return page('/', title, desc, body, wa_text, ld, extra, body_cls='home')
 
 
-def fmt(n):
-    return '{:,}'.format(n).replace(',', ' ')
+HERO_SIZES = '(max-width:700px) 160vw, 100vw'
+KAT = [('filters', 'Фильтры'), ('bearings', 'Подшипники'), ('belts', 'Ремни и шкивы'), ('chains', 'Цепи и звёздочки'),
+       ('hydro', 'Гидравлика'), ('sensors', 'Датчики и электроника'), ('cardans', 'Карданы и крестовины'), ('gears', 'Редукторы')]
+MACH = [('combine', 'Комбайны', 801), ('tractor', 'Тракторы', 800), ('sprayer', 'Опрыскиватели', 795), ('seeder2', 'Сеялки', 675)]
 
 
-def body_home(total, nst, popular, cities, wa_text, chips=''):
+def srcset(name, big, small):
+    return '%s %dw, %s %dw' % (u('/assets/img/%s-s.webp' % name), small, u('/assets/img/%s.webp' % name), big)
+
+
+def body_home(wa_text):
+    img = lambda n: u('/assets/img/%s.webp' % n)
+    cats = ''.join('<a href="%s?razdel=%s" data-cat="%s"><img src="%s" width="92" height="76" alt="" loading="lazy"><span>%s</span><em aria-hidden="true">→</em></a>'
+                   % (u('/'), k, k, img('t-' + k), n) for k, n in KAT)
+    stage = ''.join('<img src="%s" width="900" height="1080" alt="" loading="lazy">' % img('big-' + k) for k, _ in KAT)
+    mach = ''.join('<figure><img src="%s" srcset="%s" sizes="50vw" width="1200" height="%d" alt="%s John Deere" loading="lazy"><figcaption>%s</figcaption></figure>'
+                   % (img('m-%s-l' % k), srcset('m-%s-l' % k, 1200, 760), h, n, n) for k, n, h in MACH)
     return f'''
-<section class="hero"><div class="wrap hero-in">
-<div class="hero-text">
-<p class="kicker light">{ICON_PIN}<span>Склад в Кокшетау · отправка по всему Казахстану</span></p>
-<h1>Запчасти John Deere<br><span>со склада в Кокшетау</span></h1>
-<p class="sub">Найдите детали по номеру, добавьте в корзину и отправьте список в WhatsApp. Наличие, цену и отправку подскажем быстро.</p>
-<form class="search" action="{u('/')}" method="get" role="search" id="sform">
-<input id="q" name="q" type="search" placeholder="Номер или название детали" aria-label="Номер или название детали" autocomplete="off">
-<button type="submit">{ICON_SEARCH}<span>Найти</span></button>
-</form>
-<p class="examples">Можно вводить с пробелами и дефисами: RE 504836, RE-504836 — или выберите, что ищете:</p>
-<nav class="chips" aria-label="Популярное в наличии">{chips}</nav>
-</div>
-<div class="hero-logo"><span class="glow"></span><img src="{u('/assets/logo.webp')}" width="240" height="230" alt="{E(CO_FULL)}"></div>
-</div></section>
-
+<section class="hero"><div class="scene"><img class="bgi" src="{img('hero-bg')}" srcset="{srcset('hero-bg', 2200, 1200)}" sizes="{HERO_SIZES}" width="2200" height="1572" alt="Комбайны John Deere убирают пшеницу">
+<h1><span class="s">Запчасти на технику</span> <span class="l">John Deere</span></h1>
+<img class="fgi" src="{img('hero-fg')}" srcset="{srcset('hero-fg', 2200, 1200)}" sizes="{HERO_SIZES}" width="2200" height="580" alt=""></div></section>
+<div class="band"><div class="wrap"><p>Склад в Кокшетау. Отправка по всему Казахстану.</p>
+<form class="find" action="{u('/')}" method="get" role="search" id="sform"><input id="q" name="q" type="search" aria-label="Номер или название детали" placeholder="Номер или название" autocomplete="off"><button>Найти</button></form></div></div>
 <section class="wrap results" id="results" hidden aria-live="polite"></section>
-
-<section class="wrap stats">
-<div><b>{fmt(total)}</b><span>позиций в каталоге</span></div>
-<div><b>{E(STOCK_CLAIM)}</b><span>наименований в наличии на складе</span></div>
-<div><b>{ICON_TRUCK}</b><span>отправка по всему Казахстану</span></div>
-</section>
-
-<section class="wrap perks">
-<div>{ICON_SEARCH}<b>Подбор по номеру</b><span>Найдём деталь по номеру John Deere или подберём замену</span></div>
-<div>{ICON_CHECK}<b>Ходовые детали на складе</b><span>Не надо ждать — отгружаем со склада в Кокшетау</span></div>
-<div>{ICON_TRUCK}<b>Отправка по Казахстану</b><span>Астана, Алматы, Шымкент, Караганда и любой другой город</span></div>
-<div>{ICON_WA}<b>Звонок или WhatsApp</b><span>Один номер: {PHONE_VIEW}</span></div>
-</section>
-
-<section class="wrap block about">
-<div>
-<h2>Кто мы</h2>
-<p><b>{E(CO_FULL)}</b> — склад запчастей для сельхозтехники John Deere в Кокшетау: комбайны, тракторы, сеялки, жатки. Ходовые детали держим на складе, редкие привозим под заказ.</p>
-<p>Работаем с хозяйствами по всему Казахстану. Склад в Кокшетау, отправка по всему Казахстану: {E(cities)}.</p>
-</div>
-<ol class="steps">
-<li><b>Найдите деталь</b><span>по номеру John Deere или по названию</span></li>
-<li><b>Добавьте в корзину и отправьте</b><span>список с количеством придёт нам в WhatsApp</span></li>
-<li><b>Получите деталь</b><span>отправим в ваш город</span></li>
-</ol>
-</section>
-
-<section class="wrap block"><div class="head-row"><h2>Сейчас в наличии</h2><a href="{u('/v-nalichii/')}">Все в наличии →</a></div>
-<div class="grid">{''.join(card(x) for x in popular)}</div>
-<p class="center"><a class="link-btn" href="{u('/katalog/')}">Весь каталог — {fmt(total)} позиций</a></p></section>
-
-<section class="wrap block contacts" id="contacts">
-<div><h2>Контакты</h2>
-<p class="big-phone"><a href="tel:{PHONE}">{PHONE_VIEW}</a></p>
-<p>Звонок и WhatsApp — один номер.<br>Склад в Кокшетау, отправка по всему Казахстану.</p></div>
-{contact_buttons(wa_text)}
-</section>
+<section class="wrap kat"><h2>{E(STOCK_CLAIM[0].upper() + STOCK_CLAIM[1:])} наименований в наличии</h2><div class="g">{cats}</div><div class="stage" aria-hidden="true">{stage}</div></section>
+<section class="tech"><div class="wrap"><h2>На какую технику есть запчасти</h2></div><div class="mach">{mach}</div></section>
+<section class="help"><div class="wrap"><h2>Не знаете номер? Напишите нам, подберём</h2><a class="btn wa xl" href="{E(wa_link('Здравствуйте! Помогите подобрать запчасть на технику John Deere.'))}" target="_blank" rel="noopener">Написать в WhatsApp</a></div></section>
 '''
 
 
 def page404():
-    body = f'''<section class="wrap block center notfound"><h1>Страница не найдена</h1>
-<p class="muted">Возможно, деталь убрали из каталога. Найдите её по номеру или спросите нас — привезём под заказ.</p>
-<form class="search" action="{u('/')}" method="get"><input name="q" type="search" placeholder="Номер детали" aria-label="Номер детали"><button type="submit">{ICON_SEARCH}<span>Найти</span></button></form>
+    body = f'''<section class="wrap block"><h1>Страница не найдена</h1>
+<p>Возможно, деталь убрали из каталога. Найдите её по номеру в строке выше или напишите нам: подберём или привезём под заказ.</p>
 {contact_buttons('Здравствуйте! Пишу с сайта. Ищу запчасть: ')}</section>'''
     return page('/404.html', 'Страница не найдена | ' + CO, 'Страница не найдена', body,
                 'Здравствуйте! Пишу с сайта. Ищу запчасть: ', robots='noindex')
@@ -485,7 +459,7 @@ def write(path, text):
 
 
 import hashlib
-VER = hashlib.md5(b''.join(open(os.path.join(ROOT, 'assets', f), 'rb').read() for f in sorted(os.listdir(os.path.join(ROOT, 'assets'))))).hexdigest()[:8]
+VER = hashlib.md5(b''.join(open(os.path.join(d, f), 'rb').read() for d, _, fs in sorted(os.walk(os.path.join(ROOT, 'assets'))) for f in sorted(fs))).hexdigest()[:8]
 
 
 def main():
@@ -499,9 +473,11 @@ def main():
     items = build_items(rows)
     if len(items) < 100:
         sys.exit('Слишком мало позиций (%d) — похоже, данные не загрузились. Сайт не трогаю.' % len(items))
-    if os.path.isdir(OUT):
-        shutil.rmtree(OUT)
-    os.makedirs(OUT)
+    if os.path.isdir(OUT):  # чистим содержимое, а не саму папку: её может держать открытой просмотр
+        for fn in os.listdir(OUT):
+            fp = os.path.join(OUT, fn)
+            shutil.rmtree(fp) if os.path.isdir(fp) else os.remove(fp)
+    os.makedirs(OUT, exist_ok=True)
     shutil.copytree(os.path.join(ROOT, 'assets'), os.path.join(OUT, 'assets'))
     static = os.path.join(ROOT, 'static')
     if os.path.isdir(static):
@@ -534,15 +510,15 @@ def main():
         write(path, text)
         urls.append((path, '0.8' if x['s'] else '0.5'))
 
-    for path, text in list_pages('/katalog/', ordered, 'Каталог запчастей John Deere',
+    for path, text in list_pages('/katalog/', ordered, 'Каталог запчастей на технику John Deere',
                                  'Все детали по номерам. Склад в Кокшетау, отправка по всему Казахстану. Цену уточняйте по телефону %s или в WhatsApp.' % PHONE_VIEW,
-                                 'Каталог запчастей John Deere', 'Каталог запчастей John Deere по номерам деталей: %d позиций. Склад в Кокшетау, отправка по всему Казахстану.' % len(ordered)):
+                                 'Каталог запчастей на технику John Deere', 'Каталог запчастей на технику John Deere по номерам деталей: %d позиций. Склад в Кокшетау, отправка по всему Казахстану.' % len(ordered)):
         write(path, text)
         if path != '/katalog/':
             urls.append((path, '0.4'))
-    for path, text in list_pages('/v-nalichii/', in_stock, 'Запчасти John Deere в наличии',
+    for path, text in list_pages('/v-nalichii/', in_stock, 'Запчасти на технику John Deere в наличии',
                                  'Детали, которые есть на складе в Кокшетау прямо сейчас. Отправка по всему Казахстану. Цену уточняйте по телефону %s или в WhatsApp.' % PHONE_VIEW,
-                                 'Запчасти John Deere в наличии в Кокшетау', 'Запчасти John Deere в наличии на складе в Кокшетау: %s наименований. Отправка по всему Казахстану.' % STOCK_CLAIM):
+                                 'Запчасти на технику John Deere в наличии в Кокшетау', 'Запчасти на технику John Deere в наличии на складе в Кокшетау: %s наименований. Отправка по всему Казахстану.' % STOCK_CLAIM):
         write(path, text)
         if path != '/v-nalichii/':
             urls.append((path, '0.5'))
